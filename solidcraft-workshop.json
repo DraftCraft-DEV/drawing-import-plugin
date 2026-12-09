@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "drawing-importer",
+  "name": "Drawing Importer",
+  "kind": "plugin",
+  "version": "0.1.0",
+  "licence": "Apache-2.0",
+  "min_app_version": "0.54.0",
+  "summary": "Opens AutoCAD drawings (.dwg, .dxf): the 2D drawing as a sketch to extrude, and 3D solids as exact solids.",
+  "description": "README.md",
+  "category": "importers",
+  "tags": [
+    "dwg",
+    "dxf",
+    "autocad",
+    "drawings",
+    "sketch",
+    "solids",
+    "exchange"
+  ],
+  "permissions": [],
+  "files": [
+    {
+      "asset": "drawing-importer.zip",
+      "role": "package"
+    }
+  ]
+}

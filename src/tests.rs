@@ -1,0 +1,107 @@
+// Copyright (c) 2026 DraftCraft Engineering Ventures {D.E.V.} and contributors.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+use serde_json::Value;
+use solidcore_ops as ops;
+
+use super::*;
+
+fn test_file(name: &str) -> Vec<u8> {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("drawing-importer/tests").join(name);
+    std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+fn design_of(done: &Converted) -> Value {
+    serde_json::from_str(&done.design).expect("design JSON")
+}
+
+/// A DXF 2010 drawing: a 100 × 60 plate outline with a 10 mm hole, and a 3DSOLID box (SAT 400 in
+/// its own groups, scrambled as AutoCAD keeps it).
+fn plate_dxf(with_solid: bool) -> String {
+    let mut ents = String::from(
+        "0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n0\n20\n0\n10\n100\n20\n0\n10\n100\n20\n60\n10\n0\n20\n60\n\
+         0\nCIRCLE\n8\n0\n10\n50\n20\n30\n40\n5\n0\nTEXT\n8\n0\n1\nPL1\n",
+    );
+    if with_solid {
+        let b = ops::make_box([0.0, 0.0, 0.0], [10.0, 20.0, 30.0]).expect("box");
+        let step =
+            solidcore_step::write::product::solidcore_bodies(&[("box", &b)], &solidcore_step::write::product::Header::default()).expect("STEP");
+        let sat = String::from_utf8(acis::from_step(&step, false).expect("SAT")).expect("text");
+        let scrambled: String = sat.chars().map(|c| if ('!'..='~').contains(&c) { char::from(159 - c as u8) } else { c }).collect();
+        ents.push_str("0\n3DSOLID\n5\nB1\n8\n0\n70\n1\n");
+        for line in scrambled.lines() {
+            ents.push_str(&format!("1\n{line}\n"));
+        }
+    }
+    format!("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n{ents}0\nENDSEC\n0\nEOF\n")
+}
+
+#[test]
+fn a_dxf_becomes_a_closed_sketch_and_its_solids() {
+    let done = convert(plate_dxf(true).as_bytes(), "/jobs/Plate PL1.dxf").expect("convert");
+    let d = design_of(&done);
+    assert_eq!(d["name"], "Plate PL1");
+    let f = d["features"].as_array().expect("features");
+    assert_eq!(f.len(), 2, "{d}");
+    assert_eq!(f[0]["type"], "sketch");
+    assert_eq!(f[0]["plane"]["name"], "XY");
+    let sketch = &f[0]["sketch"];
+    // Four lines and a circle; the four corners are shared (origin + 4 + the circle's centre).
+    assert_eq!(sketch["curves"].as_array().map(Vec::len), Some(5), "{sketch}");
+    assert_eq!(sketch["points"].as_array().map(Vec::len), Some(6), "{sketch}");
+    assert_eq!(f[1]["type"], "import");
+    assert!(f[1]["step"].as_str().is_some_and(|s| s.contains("MANIFOLD_SOLID_BREP")));
+    let report: Value = serde_json::from_str(&done.report).expect("report");
+    assert_eq!(report["summary"], "5 curve(s) and 1 solid(s) from a DXF drawing");
+    assert!(report["items"].as_array().expect("items").iter().any(|i| i["code"] == "drawing.left_out"), "the TEXT is counted");
+}
+
+#[test]
+fn a_2d_drawing_alone_is_one_sketch() {
+    let done = convert(plate_dxf(false).as_bytes(), "plate.dxf").expect("convert");
+    let d = design_of(&done);
+    assert_eq!(d["features"].as_array().map(Vec::len), Some(1));
+    assert_eq!(d["next_id"], 2);
+}
+
+#[test]
+fn a_dwg_comes_in_with_the_curves_of_its_dxf() {
+    for v in ["r2000", "r2018"] {
+        let dwg = convert(&test_file(&format!("mi201-{v}.dwg")), "mi201.dwg").unwrap_or_else(|e| panic!("{v}: {e}"));
+        let dxf = convert(&test_file(&format!("mi201-{v}.dxf")), "mi201.dxf").unwrap_or_else(|e| panic!("{v}: {e}"));
+        let curves = |c: &Converted| design_of(c)["features"][0]["sketch"]["curves"].as_array().map(Vec::len);
+        assert!(curves(&dwg).is_some_and(|n| n > 0), "{v}");
+        assert_eq!(curves(&dwg), curves(&dxf), "{v}");
+        let report: Value = serde_json::from_str(&dwg.report).expect("report");
+        assert!(report["summary"].as_str().is_some_and(|s| s.contains("DWG (AC10")), "{report}");
+    }
+}
+
+#[test]
+fn not_a_drawing_is_refused_with_the_reason() {
+    assert!(convert(b"hello", "x.dxf").unwrap_err().contains("not a DWG or DXF"));
+    assert!(convert(b"AutoCAD Binary DXF\r\n\x1a\0", "x.dxf").unwrap_err().contains("binary DXF"));
+    let empty = "0\nSECTION\n2\nENTITIES\n0\nTEXT\n1\nhi\n0\nENDSEC\n0\nEOF\n";
+    assert!(convert(empty.as_bytes(), "x.dxf").unwrap_err().contains("no 2D geometry"));
+}
+
+#[test]
+fn hostile_input_is_an_error_not_a_panic() {
+    for b in [&b""[..], b"AC1032", b"AC1015\0\0\0\0\0\0\0\0\0\0\0\0", b"0\nSECTION\n2\nENTITIES\n0\nARC\n40\nNaN\n0\nENDSEC\n"] {
+        let _ = convert(b, "x.dwg");
+    }
+}
+
+/// Writes the package's own test case files (`drawing-importer/tests`): run with `--ignored` after
+/// changing the drawing they are made from.
+#[test]
+#[ignore]
+fn write_case_files() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("drawing-importer/tests");
+    std::fs::write(dir.join("plate-and-box.dxf"), plate_dxf(true)).expect("write");
+}
+
+#[test]
+fn the_case_file_is_what_the_tests_make() {
+    assert_eq!(String::from_utf8_lossy(&test_file("plate-and-box.dxf")), plate_dxf(true), "run `cargo test -- --ignored write_case_files`");
+}

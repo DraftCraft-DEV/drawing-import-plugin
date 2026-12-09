@@ -1,0 +1,17 @@
+{
+  "entry": "open",
+  "file": "plate-and-box.dxf",
+  "expect": {
+    "reply": {
+      "bodies": 1,
+      "loss_report": {
+        "summary": "5 curve(s) and 1 solid(s) from a DXF drawing"
+      }
+    },
+    "model": {
+      "total": {
+        "volume_mm3": 6000.0
+      }
+    }
+  }
+}
