@@ -2,7 +2,7 @@
   "id": "drawing-importer",
   "name": "Drawing Importer",
   "version": "0.1.0",
-  "description": "Opens AutoCAD drawings (.dwg, .dxf), R13 to AutoCAD 2018 and later: the 2D drawing as a sketch to extrude (lines, arcs, circles, ellipses, polylines, splines and blocks, scaled to millimetres, ends joined into closed profiles), and the 3D solids as exact solids in one Import feature that later features build on.",
+  "description": "Opens AutoCAD drawings (.dwg, .dxf), R13 to 2018 and later: the 2D drawing as a sketch to extrude (lines, arcs, circles, ellipses, polylines, splines, blocks) and 3D solids as exact solids in one Import feature.",
   "min_host_version": "0.54.0",
   "updates": {
     "github": "DraftCraft-DEV/drawing-import-plugin"
