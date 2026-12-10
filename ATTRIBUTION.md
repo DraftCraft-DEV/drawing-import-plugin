@@ -9,4 +9,5 @@ Every file that is not code, with where it came from and its licence.
 
 `drawing-importer/tests/plate-and-box.dxf` is original: the tests write it (`write_case_files`) from
 a plate outline and a box solid made in code, the solid by this project's own ACIS writer
-(`shared/acis`). It is licensed MIT OR Apache-2.0. No customer or third-party file is kept here.
+(`shared/acis`); `plate-and-box-binary.dxf` is the same drawing as binary DXF, written there by
+DraftCraft's DXF writer. They are licensed MIT OR Apache-2.0. No customer or third-party file is kept here.

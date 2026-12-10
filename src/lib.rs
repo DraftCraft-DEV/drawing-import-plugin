@@ -101,8 +101,11 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
             d.left_out.insert("REGION".into(), s.regions);
         }
         (d, format!("DWG ({version})"), s.streams, s.missing)
-    } else if bytes.starts_with(b"AutoCAD Binary DXF") {
-        return Err("binary DXF is not read; save the drawing as ASCII DXF or DWG".into());
+    } else if draftcraft_dxf::is_binary(bytes) {
+        // Whatever the file is named: programs save binary DXF as `.dwg` too.
+        let d = dxf::read_binary(bytes)?;
+        let (solids, missing) = (d.solids.clone(), d.solids_missing);
+        (d, "binary DXF".to_string(), solids, missing)
     } else {
         let text = String::from_utf8_lossy(bytes);
         if !text.contains("SECTION") {

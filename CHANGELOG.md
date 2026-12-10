@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Binary DXF opens, of every version, as its ASCII DXF does (solids included), whatever the file
+  is named. It was refused.
+
 ## 0.1.0
 
 - Opens AutoCAD drawings, DWG (R13 to AutoCAD 2018 and later) and ASCII DXF, as a new design.

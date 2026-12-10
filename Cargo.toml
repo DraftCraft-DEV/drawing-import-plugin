@@ -16,6 +16,8 @@ cadmpeg-asm = "=0.6.12"
 cadmpeg-core = "=0.6.12"
 # DraftCraft's DWG codec (MIT OR Apache-2.0), pinned by commit.
 draftcraft-dwg = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "ba0294736f5845ddb4cadf292126c737e74fb21f" }
+# DraftCraft's DXF group reader (MIT OR Apache-2.0), for binary DXF; the same commit.
+draftcraft-dxf = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "ba0294736f5845ddb4cadf292126c737e74fb21f" }
 serde_json = "1"
 # solidcore, the B-rep kernel SolidCraft is built on (Apache-2.0), from its read-only mirror.
 solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "2b05a62459976b43742b3a776178c134b03129d8" }
