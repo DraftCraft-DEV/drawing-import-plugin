@@ -145,10 +145,36 @@ fn solids_follow_the_drawings_unit() {
     }
 }
 
+/// A binary DXF (here the plate drawing, written as binary by DraftCraft's DXF writer) comes in
+/// as its ASCII DXF does, solids included, whatever its file is named.
+#[test]
+fn a_binary_dxf_comes_in_as_its_ascii_dxf() {
+    let ascii = plate_dxf(true);
+    let binary = plate_binary_dxf();
+    assert!(binary.starts_with(b"AutoCAD Binary DXF"));
+    let want = design_of(&convert(ascii.as_bytes(), "plate.dxf").expect("ASCII"));
+    for name in ["plate.dxf", "plate.dwg"] {
+        let done = convert(&binary, name).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let report: Value = serde_json::from_str(&done.report).expect("report");
+        assert_eq!(report["summary"], "5 curve(s) and 1 solid(s) from a binary DXF drawing", "{name}");
+        let got = design_of(&done);
+        assert_eq!(got["features"][0]["sketch"], want["features"][0]["sketch"], "{name}");
+        assert_eq!(got["features"][1]["step"], want["features"][1]["step"], "{name}");
+    }
+    // Damaged or cut short, it is refused or read, never a panic.
+    for at in (0..binary.len()).step_by(7) {
+        let _ = convert(&binary[..at], "plate.dxf");
+        let mut bad = binary.clone();
+        bad[at] ^= 0xa5;
+        let _ = convert(&bad, "plate.dxf");
+    }
+}
+
 #[test]
 fn not_a_drawing_is_refused_with_the_reason() {
     assert!(convert(b"hello", "x.dxf").unwrap_err().contains("not a DWG or DXF"));
     assert!(convert(b"AutoCAD Binary DXF\r\n\x1a\0", "x.dxf").unwrap_err().contains("binary DXF"));
+    assert!(convert(b"AutoCAD Binary DXF\r\n\x1a\0\x00\x00garbage", "x.dxf").is_err());
     let empty = "0\nSECTION\n2\nENTITIES\n0\nTEXT\n1\nhi\n0\nENDSEC\n0\nEOF\n";
     assert!(convert(empty.as_bytes(), "x.dxf").unwrap_err().contains("no 2D geometry"));
 }
@@ -167,9 +193,16 @@ fn hostile_input_is_an_error_not_a_panic() {
 fn write_case_files() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("drawing-importer/tests");
     std::fs::write(dir.join("plate-and-box.dxf"), plate_dxf(true)).expect("write");
+    std::fs::write(dir.join("plate-and-box-binary.dxf"), plate_binary_dxf()).expect("write");
+}
+
+/// The plate drawing as binary DXF, written by DraftCraft's DXF writer.
+fn plate_binary_dxf() -> Vec<u8> {
+    draftcraft_dxf::write_binary(&draftcraft_dxf::parse_ascii(&plate_dxf(true)).expect("parse"), true)
 }
 
 #[test]
 fn the_case_file_is_what_the_tests_make() {
     assert_eq!(String::from_utf8_lossy(&test_file("plate-and-box.dxf")), plate_dxf(true), "run `cargo test -- --ignored write_case_files`");
+    assert!(test_file("plate-and-box-binary.dxf") == plate_binary_dxf(), "run `cargo test -- --ignored write_case_files`");
 }

@@ -492,9 +492,26 @@ pub fn acis_start(data: &[u8]) -> &[u8] {
     [&b"ACIS BinaryFile"[..], b"ASM BinaryFile"].iter().filter_map(|m| data.windows(m.len()).position(|w| w == *m)).min().map_or(data, |i| &data[i..])
 }
 
+/// Most groups read from a binary DXF: a 64 MiB file holds fewer.
+const MAX_BINARY_GROUPS: usize = 16_000_000;
+
+/// Read a binary DXF drawing: its groups, read by DraftCraft's DXF reader (`draftcraft-dxf`,
+/// R13 and later's 2-byte codes and the older 1-byte ones), go through the same reading as an
+/// ASCII DXF's.
+pub fn read_binary(bytes: &[u8]) -> Result<Drawing, String> {
+    let tags = draftcraft_dxf::parse_with_limit(bytes, MAX_BINARY_GROUPS).map_err(|e| format!("the binary DXF can't be read ({e})"))?;
+    // A value is one line in ASCII DXF; binary DXF text could hold a line break.
+    let values: Vec<(i32, String)> = tags.iter().map(|t| (t.code, t.str().replace(['\r', '\n'], " "))).collect();
+    Ok(read_pairs(values.iter().map(|(c, v)| (*c, v.as_str())).collect()))
+}
+
 /// Read an ASCII DXF drawing.
 pub fn read(text: &str) -> Drawing {
-    let p = pairs(text);
+    read_pairs(pairs(text))
+}
+
+/// Read a drawing from its DXF groups (code, value).
+fn read_pairs(p: Vec<(i32, &str)>) -> Drawing {
     // Split into sections.
     let mut sections: BTreeMap<&str, Vec<(i32, &str)>> = BTreeMap::new();
     let mut i = 0;
