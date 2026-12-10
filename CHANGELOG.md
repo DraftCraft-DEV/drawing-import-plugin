@@ -6,6 +6,8 @@
   in the entity), read as DraftCraft's DWG reader reads them. Such a DWG with solids was refused.
 - A solid that can't be read no longer stops the drawing opening: its 2D comes in, and the report
   says what was left out. A solid inside a block is counted as left out instead of dropped silently.
+- A drawing's 3D solids follow its unit, as its 2D does: in a drawing in inches (or any unit but
+  millimetres) they came in at the wrong size, read as millimetres, beside a sketch at the right one.
 
 ## 0.1.0
 
