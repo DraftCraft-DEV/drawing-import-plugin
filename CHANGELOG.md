@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- An elliptical arc comes in exactly, as a rational quadratic spline on the ellipse, instead of a
+  spline through points on it; the import report's `drawing.elliptical_arcs` note is gone with the
+  approximation.
+
 ## 0.1.0
 
 - Opens AutoCAD drawings, DWG (R13 to AutoCAD 2018 and later) and ASCII DXF, as a new design.

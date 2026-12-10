@@ -160,15 +160,6 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
             "drawing.units",
         ));
     }
-    if built.approximated > 0 {
-        items.push(item(
-            "info",
-            "Elliptical arcs as splines",
-            "sketch",
-            format!("{} elliptical arc(s) became splines through points on them.", built.approximated),
-            "drawing.elliptical_arcs",
-        ));
-    }
     if solids_missing > 0 {
         items.push(item(
             "warning",

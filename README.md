@@ -31,7 +31,8 @@ File › Open of a drawing opens a **new design** named after the file, with:
 
 - **a sketch on the XY plane** (`<name> drawing`) holding the drawing's 2D geometry:
   - lines, circles, arcs, ellipses, lightweight and old-style polylines (their bulges as arcs) and
-    splines (B-splines with their own knots and weights, or through their fit points);
+    splines (B-splines with their own knots and weights, or through their fit points); an
+    elliptical arc (a sketch's ellipse is whole) as the rational quadratic spline it is, exactly;
   - block references expanded where they are placed, turned and scaled, MINSERT arrays included,
     blocks within blocks to 16 deep;
   - mirrored geometry (drawn with an extrusion direction of −Z) where it shows on the drawing;
@@ -51,7 +52,6 @@ The import report says what happened (`drawing.*` codes):
 | Code | When |
 |---|---|
 | `drawing.units` | the sketch was scaled to millimetres from the drawing's unit |
-| `drawing.elliptical_arcs` | elliptical arcs became splines through points on them (a sketch's ellipse is whole) |
 | `drawing.left_out` | entities that are not drawing geometry were left out, by type: text, dimensions, hatches, regions, meshes, images |
 | `drawing.solids_missing` | solids with no shape the importer reads |
 | `drawing.solids` | the solids could not be read; the 2D still comes in |

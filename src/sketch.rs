@@ -6,7 +6,7 @@
 //! Ends that meet within [`JOIN_MM`] share one sketch point, so a drawn outline is a closed
 //! profile that Extrude, Revolve and the other sketch features take. Lines, circles, arcs, full
 //! ellipses and B-splines stay what they are (a B-spline with its own knots and weights); an
-//! elliptical arc becomes a spline through points on it, which the report counts.
+//! elliptical arc becomes the rational quadratic B-spline it is, exactly.
 
 use serde_json::{Value, json};
 
@@ -19,8 +19,6 @@ pub const JOIN_MM: f64 = 1e-4;
 pub struct Built {
     pub sketch: Value,
     pub curves: usize,
-    /// Elliptical arcs written as splines through points on them.
-    pub approximated: usize,
     /// Curves with no length or size, left out.
     pub degenerate: usize,
 }
@@ -74,7 +72,6 @@ pub fn build(prims: &[Prim], mm: f64) -> Built {
     // not joined to it.
     let mut pts = Points { list: vec![[0.0, 0.0]], grid: Default::default() };
     let mut curves: Vec<Value> = Vec::new();
-    let mut approximated = 0;
     let mut degenerate = 0;
     let mut ids = (0usize, 0usize, 0usize, 0usize, 0usize); // line, arc, circle, ellipse, spline
     for p in prims {
@@ -136,18 +133,32 @@ pub fn build(prims: &[Prim], mm: f64) -> Built {
                     curves.push(json!({"id": format!("e{}", ids.3), "type": "ellipse", "c": ic, "m": im, "r": len * ratio, "construction": false}));
                     continue;
                 }
-                // An elliptical arc: a spline through points on it, ends joined like any curve.
+                // An elliptical arc, exactly: a rational quadratic B-spline of at most a quarter
+                // turn of parameter per span (an ellipse is a circle under an affine map, which
+                // keeps a circular arc's control points and weights). Ends joined like any curve.
                 let minor = [-major[1] * ratio, major[0] * ratio];
-                let n = ((span / std::f64::consts::TAU) * 48.0).ceil().max(4.0) as usize;
-                let mut through = Vec::with_capacity(n + 1);
-                for k in 0..=n {
-                    let t = t0 + span * k as f64 / n as f64;
-                    let q = [c[0] + major[0] * t.cos() + minor[0] * t.sin(), c[1] + major[1] * t.cos() + minor[1] * t.sin()];
-                    through.push(if k == 0 || k == n { pts.at(q) } else { pts.fresh(q) });
+                let at =
+                    |t: f64, k: f64| [c[0] + (major[0] * t.cos() + minor[0] * t.sin()) * k, c[1] + (major[1] * t.cos() + minor[1] * t.sin()) * k];
+                let spans = (span / std::f64::consts::FRAC_PI_2).ceil().clamp(1.0, 4.0) as usize;
+                let step = span / spans as f64;
+                let w = (step / 2.0).cos();
+                let mut idx = vec![pts.at(at(*t0, 1.0))];
+                let mut weights = vec![1.0];
+                let mut knots = vec![0.0; 3];
+                for k in 0..spans {
+                    let a = t0 + step * k as f64;
+                    idx.push(pts.fresh([c[0] + (at(a + step / 2.0, 1.0)[0] - c[0]) / w, c[1] + (at(a + step / 2.0, 1.0)[1] - c[1]) / w]));
+                    let end = at(a + step, 1.0);
+                    idx.push(if k + 1 == spans { pts.at(end) } else { pts.fresh(end) });
+                    weights.extend([w, 1.0]);
+                    let knot = (k + 1) as f64;
+                    knots.extend(if k + 1 == spans { [knot; 3].to_vec() } else { [knot; 2].to_vec() });
                 }
                 ids.4 += 1;
-                approximated += 1;
-                curves.push(json!({"id": format!("s{}", ids.4), "type": "spline", "pts": through, "degree": 3, "construction": false}));
+                curves.push(json!({
+                    "id": format!("s{}", ids.4), "type": "spline", "pts": idx, "control": true, "degree": 2,
+                    "nurbs": {"knots": knots, "weights": weights}, "construction": false,
+                }));
             }
             Prim::Spline { degree, knots, ctrl, weights, fit, closed: _ } => {
                 let ctrl: Vec<[f64; 2]> = ctrl.iter().map(|p| s(*p)).collect();
@@ -203,7 +214,7 @@ pub fn build(prims: &[Prim], mm: f64) -> Built {
         "constraints": [],
         "counters": {"p": pts.list.len() - 1, "l": ids.0, "a": ids.1, "c": ids.2, "e": ids.3, "s": ids.4, "k": 0},
     });
-    Built { sketch, curves: count, approximated, degenerate }
+    Built { sketch, curves: count, degenerate }
 }
 
 #[cfg(test)]
@@ -231,11 +242,63 @@ mod tests {
         assert_eq!(b.sketch["points"][1]["pos"][0], 25.4);
     }
 
+    /// The NURBS curve of a sketch spline at `u`, by de Boor's algorithm on homogeneous points.
+    fn nurbs_at(sketch: &Value, spline: &Value, u: f64) -> [f64; 2] {
+        let pos = |i: &Value| {
+            let i = i.as_u64().expect("index") as usize;
+            let p = &sketch["points"][i]["pos"];
+            [p[0].as_f64().expect("x"), p[1].as_f64().expect("y")]
+        };
+        let ctrl: Vec<[f64; 2]> = spline["pts"].as_array().expect("pts").iter().map(pos).collect();
+        let num = |k: &str| -> Vec<f64> { spline["nurbs"][k].as_array().expect(k).iter().map(|v| v.as_f64().expect("number")).collect() };
+        let (knots, w) = (num("knots"), num("weights"));
+        let p = 2;
+        let n = ctrl.len();
+        let k = (p..n).rev().find(|&k| knots[k] <= u).unwrap_or(p);
+        let mut d: Vec<[f64; 3]> = (0..=p)
+            .map(|j| {
+                let i = k - p + j;
+                [ctrl[i][0] * w[i], ctrl[i][1] * w[i], w[i]]
+            })
+            .collect();
+        for r in 1..=p {
+            for j in (r..=p).rev() {
+                let i = k - p + j;
+                let a = (u - knots[i]) / (knots[i + p + 1 - r] - knots[i]);
+                d[j] = [0, 1, 2].map(|c| (1.0 - a) * d[j - 1][c] + a * d[j][c]);
+            }
+        }
+        [d[p][0] / d[p][2], d[p][1] / d[p][2]]
+    }
+
+    /// An elliptical arc is a rational quadratic spline exactly on the ellipse, from end to end,
+    /// for arcs under a quarter turn, over several, and turned the other way round.
     #[test]
-    fn an_elliptical_arc_is_a_spline_through_it() {
-        let b = build(&[Prim::Ellipse { c: [0.0, 0.0], major: [2.0, 0.0], ratio: 0.5, t0: 0.0, t1: 1.0 }], 1.0);
-        assert_eq!((b.curves, b.approximated), (1, 1));
-        assert_eq!(b.sketch["curves"][0]["type"], "spline");
+    fn an_elliptical_arc_is_an_exact_rational_spline() {
+        for (major, ratio, t0, t1) in [([2.0, 0.0], 0.5, 0.0, 1.0), ([3.0, 4.0], 0.3, -2.5, 2.0), ([0.0, 5.0], 0.8, 1.0, 6.0)] {
+            let b = build(&[Prim::Ellipse { c: [1.0, -1.0], major, ratio, t0, t1 }], 1.0);
+            assert_eq!(b.curves, 1);
+            let spline = &b.sketch["curves"][0];
+            assert_eq!(spline["type"], "spline");
+            assert_eq!(spline["degree"], 2);
+            let last = spline["nurbs"]["knots"].as_array().and_then(|k| k.last()).and_then(Value::as_f64).expect("knots");
+            let a = major[0].hypot(major[1]);
+            let (ux, uy) = (major[0] / a, major[1] / a);
+            for step in 0..=40 {
+                let p = nurbs_at(&b.sketch, spline, last * f64::from(step) / 40.0);
+                let (dx, dy) = (p[0] - 1.0, p[1] + 1.0);
+                // In the ellipse's own axes: (x / a)² + (y / b)² = 1.
+                let (x, y) = (dx * ux + dy * uy, -dx * uy + dy * ux);
+                let on = (x / a).powi(2) + (y / (a * ratio)).powi(2);
+                assert!((on - 1.0).abs() < 1e-12, "{major:?} {t0}..{t1} step {step}: {on}");
+            }
+            // The ends are where the arc starts and ends.
+            let end = |t: f64| [1.0 + major[0] * t.cos() - major[1] * ratio * t.sin(), -1.0 + major[1] * t.cos() + major[0] * ratio * t.sin()];
+            for (u, t) in [(0.0, t0), (last, t1)] {
+                let (p, q) = (nurbs_at(&b.sketch, spline, u), end(t));
+                assert!((p[0] - q[0]).hypot(p[1] - q[1]) < 1e-12, "{p:?} != {q:?}");
+            }
+        }
     }
 
     #[test]
