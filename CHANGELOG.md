@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A DWG saved for AutoCAD 2010 or older brings its 3D solids (SAT text, or from 2004 binary ACIS,
+  in the entity), read as DraftCraft's DWG reader reads them. Such a DWG with solids was refused.
+- A solid that can't be read no longer stops the drawing opening: its 2D comes in, and the report
+  says what was left out. A solid inside a block is counted as left out instead of dropped silently.
+
 ## 0.1.0
 
 - Opens AutoCAD drawings, DWG (R13 to AutoCAD 2018 and later) and ASCII DXF, as a new design.
