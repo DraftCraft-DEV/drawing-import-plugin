@@ -142,6 +142,8 @@ fn solids_follow_the_drawings_unit() {
         // The plate's 100-unit edge is as long in the sketch.
         let points = d["features"][0]["sketch"]["points"].as_array().expect("points");
         assert!(points.iter().any(|p| (p["pos"][0].as_f64().unwrap_or(0.0) - 100.0 * mm).abs() < 1e-9), "{insunits}");
+    }
+}
 
 /// A binary DXF (here the plate drawing, written as binary by DraftCraft's DXF writer) comes in
 /// as its ASCII DXF does, solids included, whatever its file is named.
