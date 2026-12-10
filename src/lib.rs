@@ -93,7 +93,14 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
     let name: String = if stem.is_empty() { "Drawing".to_string() } else { stem.chars().take(200).collect() };
     let mut items = Vec::new();
 
-    let (drawing, kind, solids, mut solids_missing) = if draftcraft_dwg::is_dwg(bytes) {
+    let (drawing, kind, solids, mut solids_missing) = if dwg::is_r12(bytes) {
+        // R11 and R12 have no solids.
+        let (d, notes) = dwg::read_r12(bytes)?;
+        if !notes.is_empty() {
+            items.push(item("info", "Not read", "entities", notes.join(" "), "drawing.left_out"));
+        }
+        (d, "DWG (AC1009)".to_string(), Vec::new(), 0)
+    } else if draftcraft_dwg::is_dwg(bytes) {
         let version = draftcraft_dwg::version(bytes).unwrap_or_default();
         let mut d = dwg::read(bytes)?;
         // The 2D comes in whatever becomes of the solids.
