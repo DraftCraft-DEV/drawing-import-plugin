@@ -350,6 +350,9 @@ impl<'a> Reader<'a> {
             }
             "INSERT" => self.insert(e, x, depth),
             "POINT" | "ATTDEF" | "ATTRIB" | "SEQEND" | "VIEWPORT" => {}
+            // Model space's solids are read apart (`read`); a block's are not placed by its
+            // references yet.
+            "3DSOLID" | "BODY" if depth > 0 => self.left(&format!("{} in a block", e.kind)),
             "3DSOLID" | "BODY" | "REGION" => {}
             kind => self.left(kind),
         }

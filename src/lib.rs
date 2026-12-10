@@ -96,9 +96,13 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
     let (drawing, kind, solids, mut solids_missing) = if draftcraft_dwg::is_dwg(bytes) {
         let version = draftcraft_dwg::version(bytes).unwrap_or_default();
         let mut d = dwg::read(bytes)?;
-        let s = dwg::dwg_solids(bytes)?;
+        // The 2D comes in whatever becomes of the solids.
+        let s = dwg::dwg_solids(bytes).unwrap_or_else(|e| dwg::DwgSolids { note: Some(e), ..Default::default() });
         if s.regions > 0 {
             d.left_out.insert("REGION".into(), s.regions);
+        }
+        if let Some(note) = &s.note {
+            items.push(item("warning", "Solids not read", "solids", format!("The drawing's 3D solids could not be read: {note}"), "drawing.solids"));
         }
         (d, format!("DWG ({version})"), s.streams, s.missing)
     } else if draftcraft_dxf::is_binary(bytes) {
@@ -177,7 +181,7 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
             "warning",
             "Solids left out",
             "solids",
-            format!("{solids_missing} 3D solid(s) have no shape this importer reads; a DWG saved by AutoCAD 2010 or older keeps them in a form only DXF carries."),
+            format!("{solids_missing} 3D solid(s) have no shape this importer reads."),
             "drawing.solids_missing",
         ));
     }

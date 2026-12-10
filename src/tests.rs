@@ -77,6 +77,54 @@ fn a_dwg_comes_in_with_the_curves_of_its_dxf() {
     }
 }
 
+/// A DWG saved for AutoCAD 2000, 2004 or 2010 keeps its solids' SAT in the entity: the box of
+/// the plate drawing comes in as a solid, with the plate's curves, as from its DXF.
+#[test]
+fn a_dwg_before_2013_brings_its_solids() {
+    let from_dxf = convert(plate_dxf(true).as_bytes(), "plate.dxf").expect("DXF");
+    for (year, code) in [("2000", "AC1015"), ("2004", "AC1018"), ("2010", "AC1024")] {
+        let done = convert(&test_file(&format!("plate-and-box-r{year}.dwg")), "plate.dwg").unwrap_or_else(|e| panic!("{year}: {e}"));
+        let report: Value = serde_json::from_str(&done.report).expect("report");
+        assert_eq!(report["summary"], format!("5 curve(s) and 1 solid(s) from a DWG ({code}) drawing"), "{year}: {report}");
+        let d = design_of(&done);
+        let f = d["features"].as_array().expect("features");
+        assert_eq!(f.len(), 2, "{year}: {d}");
+        assert_eq!(f[0]["sketch"]["curves"], design_of(&from_dxf)["features"][0]["sketch"]["curves"], "{year}");
+        let step = f[1]["step"].as_str().expect("STEP");
+        let (bodies, failures) = acis::step_solids(step).expect("solids");
+        assert!(failures.is_empty(), "{year}: {failures:?}");
+        let volume: f64 = bodies.iter().map(|b| b.volume(1e-7).unwrap_or(0.0)).sum();
+        assert!((volume - 6000.0).abs() < 1e-6, "{year}: volume {volume}");
+    }
+}
+
+/// A damaged DWG of each form (2000 uncompressed, 2010 compressed) is read or refused, never a
+/// panic, whatever byte is damaged: the solids' reading included.
+#[test]
+fn a_damaged_dwg_with_solids_never_panics() {
+    for year in ["2000", "2010"] {
+        let good = test_file(&format!("plate-and-box-r{year}.dwg"));
+        let step = (good.len() / 97).max(1);
+        for at in (0..good.len()).step_by(step) {
+            let mut bad = good.clone();
+            bad[at] ^= 0x5a;
+            let _ = convert(&bad, "plate.dwg");
+            let _ = convert(&good[..at], "plate.dwg");
+        }
+    }
+}
+
+/// A solid inside a block is not placed by its references yet: it is counted, not dropped
+/// silently.
+#[test]
+fn a_solid_in_a_block_is_counted_as_left_out() {
+    let text = "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n10\n0\n20\n0\n0\n3DSOLID\n5\nA1\n1\nx\n0\nLINE\n10\n0\n20\n0\n11\n1\n21\n0\n0\nENDBLK\n0\nENDSEC\n\
+                0\nSECTION\n2\nENTITIES\n0\nINSERT\n2\nB\n10\n0\n20\n0\n0\nENDSEC\n0\nEOF\n";
+    let done = convert(text.as_bytes(), "x.dxf").expect("convert");
+    let report: Value = serde_json::from_str(&done.report).expect("report");
+    assert_eq!(report["details"]["left_out"]["3DSOLID in a block"], 1, "{report}");
+}
+
 /// A binary DXF (here the plate drawing, written as binary by DraftCraft's DXF writer) comes in
 /// as its ASCII DXF does, solids included, whatever its file is named.
 #[test]
