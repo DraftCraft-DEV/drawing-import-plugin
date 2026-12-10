@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A drawing's 3D solids follow its unit, as its 2D does: in a drawing in inches (or any unit but
+  millimetres) they came in at the wrong size, read as millimetres, beside a sketch at the right one.
+
 ## 0.1.0
 
 - Opens AutoCAD drawings, DWG (R13 to AutoCAD 2018 and later) and ASCII DXF, as a new design.
