@@ -2,6 +2,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Draft and ready pull requests are checked the same way before they merge.
+  pull_request:
 permissions:
   contents: read
 env:
