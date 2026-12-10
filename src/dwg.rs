@@ -8,13 +8,14 @@
 //! - 2D: the model space's lines, circles, arcs, ellipses, lightweight and old-style 2D and 3D
 //!   polylines (bulges as arcs), splines, and block references (MINSERT arrays included) expanded
 //!   where they are placed. Text, dimensions, hatches and the like are counted.
-//! - Solids: from AutoCAD 2013, a 3DSOLID or BODY entity holds only a GUID; its shape is binary
-//!   ACIS in the file's data store (`AcDb:AcDsPrototype_1b`), one record per entity keyed by its
-//!   handle. Drawings saved by AutoCAD 2010 and older keep it in the entity; those solids are
-//!   counted as missing, with a note to save the drawing as AutoCAD 2013 or later.
+//! - Solids (model space): from AutoCAD 2013, a 3DSOLID or BODY entity holds only a GUID; its
+//!   shape is binary ACIS in the file's data store (`AcDb:AcDsPrototype_1b`), one record per
+//!   entity keyed by its handle. Drawings saved by AutoCAD 2010 and older keep it in the entity,
+//!   as SAT text or (2004 to 2010) SAB. A solid whose data can't be read is counted as missing.
 
+use draftcraft_dwg::DwgVersion;
 use draftcraft_dwg::datastore::{self, ASM_SCHEMA};
-use draftcraft_dwg::file::DwgFile;
+use draftcraft_dwg::file::{DwgFile, EntitySpace, ObjectReader};
 use draftcraft_dwg::records::geom::Vec3;
 use draftcraft_dwg::records::model::{Drawing as Dwg, Object, ObjectKind, PolylineKind};
 
@@ -119,7 +120,9 @@ impl Walker<'_> {
             ObjectKind::Circle(_) | ObjectKind::Arc(_) => {}
             ObjectKind::Point(_) | ObjectKind::Vertex(_) | ObjectKind::SeqEnd | ObjectKind::BlockBegin { .. } | ObjectKind::BlockEnd => {}
             _ => match o.type_name.as_str() {
-                // Solids are read from the data store; attributes and viewports are not geometry.
+                // Model space's solids are read apart (`dwg_solids`); a block's are not placed by
+                // its references yet. Attributes and viewports are not geometry.
+                "3DSOLID" | "BODY" if depth > 0 => self.left(&format!("{} in a block", o.type_name)),
                 "3DSOLID" | "BODY" | "REGION" | "ATTRIB" | "ATTDEF" | "VIEWPORT" => {}
                 kind => self.left(kind),
             },
@@ -162,48 +165,133 @@ impl Walker<'_> {
 /// The ACIS of a drawing's solids, and what was left out.
 #[derive(Debug, Default)]
 pub struct DwgSolids {
-    /// One ACIS stream per 3DSOLID or BODY, in handle order.
+    /// One ACIS stream per 3DSOLID or BODY of model space, in handle order.
     pub streams: Vec<Vec<u8>>,
-    /// Regions in the drawing (not solids, left out).
+    /// Regions of model space (not solids, left out).
     pub regions: usize,
-    /// Solids whose ACIS the file does not hold where this reader looks.
+    /// Solids of model space whose ACIS the file does not hold, or holds in a form not read.
     pub missing: usize,
+    /// Why solids are missing, when the file says (a data store that can't be read).
+    pub note: Option<String>,
 }
 
-/// The ACIS streams of a DWG file's 3D solids.
+/// Most bytes of one solid's ACIS read from its entity, as DraftCraft's reader allows.
+const MAX_ACIS_BYTES: usize = 256 << 20;
+
+/// The ACIS streams of a DWG file's model-space 3D solids. A solid whose data can't be read is
+/// counted as missing, never an error: only a file that can't be opened at all is one.
+///
+/// - AutoCAD 2013 and later keep a solid's ACIS (SAB) in the data store, keyed by its handle.
+/// - Up to AutoCAD 2010 the entity holds it: SAT text in blocks (R13 to 2010), or from 2004 on
+///   SAB up to its end marker, as DraftCraft's DWG reader (`draftcraft-io`, `dwg::entities`)
+///   reads them.
 pub fn dwg_solids(bytes: &[u8]) -> Result<DwgSolids, String> {
     if !draftcraft_dwg::is_dwg(bytes) {
         return Err("the file is not a DWG drawing".into());
     }
     let file = DwgFile::open(bytes).map_err(|e| format!("the drawing can't be opened ({e})"))?;
-    let mut solid_handles = Vec::new();
     let mut out = DwgSolids::default();
+    let mut in_store = Vec::new();
     for o in file.objects() {
-        match o.type_name.as_str() {
-            "3DSOLID" | "BODY" => solid_handles.push(o.handle),
-            "REGION" => out.regions += 1,
-            _ => {}
+        let kind = o.type_name.as_str();
+        if !matches!(kind, "3DSOLID" | "BODY" | "REGION") {
+            continue;
+        }
+        let Ok(mut r) = file.read_object(&o) else {
+            if kind != "REGION" {
+                out.missing += 1;
+            }
+            continue;
+        };
+        match r.entity().map(|e| e.space) {
+            Some(EntitySpace::Model) => {}
+            // In a block: counted where a reference places it (`read`). Paper space is not the
+            // model.
+            _ => continue,
+        }
+        if kind == "REGION" {
+            out.regions += 1;
+        } else if r.version() >= DwgVersion::R2013 {
+            in_store.push(o.handle);
+        } else {
+            match entity_acis(&mut r) {
+                Ok(Some(data)) => out.streams.push(data),
+                Ok(None) | Err(_) => out.missing += 1,
+            }
         }
     }
-    if solid_handles.is_empty() {
+    if in_store.is_empty() {
         return Ok(out);
     }
-    let store = match file.section("AcDb:AcDsPrototype_1b") {
-        Some(section) => datastore::read(section).map_err(|e| format!("the drawing's solid data can't be read ({e})"))?,
+    let store = match file.section("AcDb:AcDsPrototype_1b").map(datastore::read) {
+        Some(Ok(store)) => store,
+        Some(Err(e)) => {
+            out.missing += in_store.len();
+            out.note = Some(format!("the drawing's solid data can't be read ({e})"));
+            return Ok(out);
+        }
         None => {
-            return Err(format!(
-                "the drawing's {} solid(s) are stored as AutoCAD 2010 and older store them; save the drawing as AutoCAD 2013 or later and open it again",
-                solid_handles.len()
-            ));
+            out.missing += in_store.len();
+            return Ok(out);
         }
     };
-    for h in solid_handles {
+    for h in in_store {
         match store.records_of(ASM_SCHEMA).find(|r| r.handle == h && !r.data.is_empty()) {
             Some(r) => out.streams.push(acis_start(&r.data).to_vec()),
             None => out.missing += 1,
         }
     }
     Ok(out)
+}
+
+/// A modeler entity's own ACIS, up to AutoCAD 2010 (§20.4.39 to 41): a flag for an empty entity,
+/// one more flag, the data's form (1 SAT text, 2 SAB), then the data. `None` for an empty entity
+/// or a form not known.
+fn entity_acis(r: &mut ObjectReader<'_>) -> draftcraft_dwg::records::Result<Option<Vec<u8>>> {
+    if r.b()? {
+        return Ok(None);
+    }
+    let _unknown = r.b()?;
+    match r.bs()? {
+        // SAT, in blocks of a byte count and the bytes, ended by a count of 0; scrambled as the
+        // DXF groups are, which the ACIS reader undoes.
+        1 => {
+            let mut text = Vec::new();
+            loop {
+                let n = r.bl()?;
+                if n == 0 {
+                    break;
+                }
+                let n = r.count(n, 8, "ACIS text byte")?;
+                if text.len().saturating_add(n) > MAX_ACIS_BYTES {
+                    return Err(draftcraft_dwg::records::Error::format("ACIS text is implausibly long"));
+                }
+                text.extend(r.bytes(n)?);
+            }
+            if text.iter().all(u8::is_ascii_whitespace) {
+                return Ok(None);
+            }
+            if text.last() != Some(&b'\n') {
+                text.push(b'\n');
+            }
+            Ok(Some(text))
+        }
+        // SAB of 2004 to 2010: its bytes up to and including the binary stream's end marker.
+        2 => {
+            const ENDS: [&[u8]; 2] = [b"\x0e\x03End\x0e\x02of\x0e\x03ASM\x0d\x04data", b"\x0e\x03End\x0e\x02of\x0e\x04ACIS\x0d\x04data"];
+            let mut data = Vec::new();
+            loop {
+                data.extend(r.bytes(1)?);
+                if data.last() == Some(&b'a') && ENDS.iter().any(|e| data.ends_with(e)) {
+                    return Ok(Some(acis_start(&data).to_vec()));
+                }
+                if data.len() > MAX_ACIS_BYTES {
+                    return Err(draftcraft_dwg::records::Error::format("ACIS data is implausibly long"));
+                }
+            }
+        }
+        _ => Ok(None),
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,25 @@
+# Writes the importer's DWG test drawings from its own test DXF with DraftCraft's DWG writer:
+#   cargo run --manifest-path scripts/test-drawings/Cargo.toml
+# Not part of the plugin's build; CI doesn't run it.
+[package]
+name = "test-drawings"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The same DraftCraft commit the plugin pins.
+draftcraft-io = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "ba0294736f5845ddb4cadf292126c737e74fb21f" }
+
+# draftcraft-io's PDF backends, pinned as DraftCraft pins them (Cargo applies only the root's patches).
+[patch.crates-io]
+krilla = { version = "=0.8.2", git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }

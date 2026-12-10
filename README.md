@@ -60,13 +60,15 @@ The import report says what happened (`drawing.*` codes):
 ### Formats
 
 - **DWG**, R13 to AutoCAD 2018 and later (`AC1012` to `AC1032`), read by DraftCraft's DWG codec.
-  Solids are read from drawings saved by AutoCAD 2013 and later, which keep them in the file's data
-  store; an older DWG's solids are reported as missing (its DXF carries them).
+  Solids are read from every version: AutoCAD 2013 and later keep them in the file's data store,
+  older versions in the entity (SAT text, or from 2004 binary ACIS). A solid that can't be read is
+  reported, and the drawing's 2D still comes in.
 - **DXF**, ASCII, every version: solids from their own groups (AutoCAD 2010 and older, SAT text) or
   the `ACDSDATA` section (AutoCAD 2013 and later, binary ACIS). Line endings LF, CR LF or CR. Binary
   DXF is refused with the reason.
 
-Paper space is left out: the model is what is drawn in model space. Files are limited to 64 MiB.
+Paper space is left out: the model is what is drawn in model space. A solid inside a block is not
+placed by its references yet; the report counts it (`3DSOLID in a block`). Files are limited to 64 MiB.
 
 ## Build and test
 
