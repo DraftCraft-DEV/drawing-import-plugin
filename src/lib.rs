@@ -194,6 +194,18 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
         "features": features,
         "next_id": next, "next_component_color_index": 0,
     });
+    // SolidCraft reads a design written in an older format than its own (every release moves
+    // it) as an untyped JSON tree within a memory estimate; past it the design can't open, with
+    // an error that names neither the drawing nor its size. Refuse such a drawing here instead.
+    let cost = host_read_estimate(&design);
+    if cost > HOST_READ_BUDGET {
+        return Err(format!(
+            "the drawing has {} curves, more than SolidCraft can open from a plugin (its design needs about {} MiB to read, over SolidCraft's {} MiB); split the drawing, or save the part you need as its own drawing",
+            built.curves,
+            cost >> 20,
+            HOST_READ_BUDGET >> 20
+        ));
+    }
     let report = json!({
         "summary": format!("{} curve(s) and {} solid(s) from a {kind} drawing", built.curves, solid_count),
         "items": items,
@@ -203,6 +215,36 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
         },
     });
     Ok(Converted { design: design.to_string(), report: report.to_string() })
+}
+
+/// SolidCraft's memory estimate for reading a design as an untyped JSON tree, which it uses for a
+/// design in an older format than its own (`MAX_VALUE_MEMORY_BYTES` in solidcraft's
+/// `crates/doc/src/json_budget.rs`).
+pub const HOST_READ_BUDGET: usize = 256 << 20;
+
+/// What SolidCraft charges against [`HOST_READ_BUDGET`] to read `v`, by its own rules
+/// (`json_budget.rs`): 32 bytes for the root value, an object's first key 640 bytes and each
+/// further key 96, plus the key's length; a string its length; an array 32 bytes per slot of the
+/// capacity it grows to (4, then doubling). Numbers, booleans and nulls cost nothing more.
+pub fn host_read_estimate(v: &serde_json::Value) -> usize {
+    fn walk(v: &serde_json::Value) -> usize {
+        match v {
+            serde_json::Value::String(s) => s.len(),
+            serde_json::Value::Array(a) => {
+                let mut cap = 0usize;
+                while cap < a.len() {
+                    cap = if cap == 0 { 4 } else { cap.saturating_mul(2) };
+                }
+                a.iter().fold(cap.saturating_mul(32), |n, x| n.saturating_add(walk(x)))
+            }
+            serde_json::Value::Object(m) => m
+                .iter()
+                .enumerate()
+                .fold(0usize, |n, (i, (k, x))| n.saturating_add(if i == 0 { 640 } else { 96 }).saturating_add(k.len()).saturating_add(walk(x))),
+            _ => 0,
+        }
+    }
+    walk(v).saturating_add(32)
 }
 
 /// A number as short text: up to six decimals, without trailing zeros.

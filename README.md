@@ -70,7 +70,9 @@ The import report says what happened (`drawing.*` codes):
   save binary DXF as `.dwg`).
 
 Paper space is left out: the model is what is drawn in model space. A solid inside a block is not
-placed by its references yet; the report counts it (`3DSOLID in a block`). Files are limited to 64 MiB.
+placed by its references yet; the report counts it (`3DSOLID in a block`). Files are limited to 64 MiB. A drawing whose design SolidCraft could not read back (about
+130,000 curves or more: SolidCraft reads a plugin's design within a 256 MiB memory estimate) is
+refused with its curve count, before anything is written.
 
 ## Build and test
 

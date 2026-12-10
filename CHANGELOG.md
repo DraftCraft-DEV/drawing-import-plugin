@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A drawing too large for SolidCraft to open from a plugin (about 130,000 curves or more) is
+  refused with its size and what to do, instead of SolidCraft's "wrote a design SolidCraft can't
+  read".
 - An AutoCAD R11 or R12 DWG opens, read by DraftCraft's R11/R12 reader; it was refused.
 - A DWG saved for AutoCAD 2010 or older brings its 3D solids (SAT text, or from 2004 binary ACIS,
   in the entity), read as DraftCraft's DWG reader reads them. Such a DWG with solids was refused.

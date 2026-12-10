@@ -170,6 +170,35 @@ fn a_binary_dxf_comes_in_as_its_ascii_dxf() {
     }
 }
 
+/// The estimate follows SolidCraft's rules on a small design worked by hand.
+#[test]
+fn the_host_read_estimate_follows_solidcrafts_rules() {
+    // Root 32; object: "a" 640 + 1, "bb" 96 + 2; "xyz" 3; [1, 2] grows to 4 slots: 128.
+    let v: Value = serde_json::from_str(r#"{"a": "xyz", "bb": [1, 2]}"#).expect("json");
+    assert_eq!(host_read_estimate(&v), 32 + 641 + 3 + 98 + 128);
+    let five: Value = serde_json::from_str("[1, 2, 3, 4, 5]").expect("json");
+    assert_eq!(host_read_estimate(&five), 32 + 8 * 32);
+}
+
+/// A drawing too large for SolidCraft to open from a plugin is refused with its size and what
+/// to do, not written as a design the host then can't read. A synthetic plate pattern: 200,000
+/// separate short lines.
+#[test]
+fn a_drawing_too_large_for_the_host_is_refused_clearly() {
+    let mut ents = String::with_capacity(200_000 * 60);
+    for i in 0..200_000u32 {
+        let (x, y) = (f64::from(i % 1000) * 3.0, f64::from(i / 1000) * 3.0);
+        ents.push_str(&format!("0\nLINE\n10\n{x}\n20\n{y}\n11\n{}\n21\n{y}\n", x + 1.0));
+    }
+    let text = format!("0\nSECTION\n2\nENTITIES\n{ents}0\nENDSEC\n0\nEOF\n");
+    let err = convert(text.as_bytes(), "big.dxf").expect_err("refused");
+    assert!(err.contains("200000 curves") && err.contains("more than SolidCraft can open"), "{err}");
+    // A tenth of it opens.
+    let small: String = ents.split("0\nLINE\n").take(20_001).collect::<Vec<_>>().join("0\nLINE\n");
+    let done = convert(format!("0\nSECTION\n2\nENTITIES\n{small}0\nENDSEC\n0\nEOF\n").as_bytes(), "part.dxf").expect("opens");
+    assert!(design_of(&done)["features"][0]["sketch"]["curves"].as_array().is_some_and(|c| c.len() == 20_000));
+}
+
 #[test]
 fn not_a_drawing_is_refused_with_the_reason() {
     assert!(convert(b"hello", "x.dxf").unwrap_err().contains("not a DWG or DXF"));
