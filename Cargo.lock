@@ -354,7 +354,7 @@ dependencies = [
 [[package]]
 name = "draftcraft-color"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "serde",
 ]
@@ -362,7 +362,7 @@ dependencies = [
 [[package]]
 name = "draftcraft-doc"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "draftcraft-color",
  "draftcraft-geom",
@@ -374,12 +374,12 @@ dependencies = [
 [[package]]
 name = "draftcraft-dstv"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 
 [[package]]
 name = "draftcraft-dwg"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "chrono",
 ]
@@ -387,7 +387,7 @@ dependencies = [
 [[package]]
 name = "draftcraft-dxf"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "encoding_rs",
  "log",
@@ -397,7 +397,7 @@ dependencies = [
 [[package]]
 name = "draftcraft-fonts"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "draftcraft-geom",
  "encoding_rs",
@@ -410,7 +410,7 @@ dependencies = [
 [[package]]
 name = "draftcraft-geom"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "serde",
 ]
@@ -418,7 +418,7 @@ dependencies = [
 [[package]]
 name = "draftcraft-io"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "chrono",
  "craft-pdf",
@@ -442,7 +442,7 @@ dependencies = [
 [[package]]
 name = "draftcraft-render"
 version = "3.1.1"
-source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7#a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7"
+source = "git+https://github.com/DraftCraft-DEV/DraftCraft?rev=a846da05083f6b969f83a4230b10287b2a254faf#a846da05083f6b969f83a4230b10287b2a254faf"
 dependencies = [
  "draftcraft-color",
  "draftcraft-doc",
