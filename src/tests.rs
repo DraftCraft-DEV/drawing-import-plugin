@@ -125,6 +125,24 @@ fn a_solid_in_a_block_is_counted_as_left_out() {
     assert_eq!(report["details"]["left_out"]["3DSOLID in a block"], 1, "{report}");
 }
 
+/// A drawing in inches: its solids are in inches, as its 2D is, and both come in at their size
+/// in millimetres. The box is 10 × 20 × 30 drawing units.
+#[test]
+fn solids_follow_the_drawings_unit() {
+    for (insunits, mm) in [("4", 1.0), ("1", 25.4), ("5", 10.0)] {
+        let text = plate_dxf(true).replace("$INSUNITS\n70\n4\n", &format!("$INSUNITS\n70\n{insunits}\n"));
+        let done = convert(text.as_bytes(), "plate.dxf").expect("convert");
+        let d = design_of(&done);
+        let step = d["features"][1]["step"].as_str().expect("STEP");
+        let (bodies, failures) = acis::step_solids(step).expect("solids");
+        assert!(failures.is_empty(), "{insunits}: {failures:?}");
+        let volume: f64 = bodies.iter().map(|b| b.volume(1e-7).unwrap_or(0.0)).sum();
+        let want = 6000.0 * mm * mm * mm;
+        assert!((volume - want).abs() <= 1e-6 * want, "{insunits}: volume {volume}, want {want}");
+        // The plate's 100-unit edge is as long in the sketch.
+        let points = d["features"][0]["sketch"]["points"].as_array().expect("points");
+        assert!(points.iter().any(|p| (p["pos"][0].as_f64().unwrap_or(0.0) - 100.0 * mm).abs() < 1e-9), "{insunits}");
+
 /// A binary DXF (here the plate drawing, written as binary by DraftCraft's DXF writer) comes in
 /// as its ASCII DXF does, solids included, whatever its file is named.
 #[test]

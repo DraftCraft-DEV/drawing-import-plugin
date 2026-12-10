@@ -133,7 +133,8 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
     let mut solid_count = 0;
     if !solids.is_empty() {
         let streams: Vec<&[u8]> = solids.iter().map(Vec::as_slice).collect();
-        match acis::to_step_many(&streams, &name) {
+        // The solids are in the drawing's units, as the sketch is.
+        match acis::to_step_in_drawing_units(&streams, &name, drawing.mm_per_unit) {
             Ok(read) => {
                 solid_count = read.solids;
                 features.push(json!({
@@ -158,12 +159,12 @@ pub fn convert(bytes: &[u8], file_name: &str) -> Result<Converted, String> {
     if features.is_empty() {
         return Err("the drawing has no 2D geometry or 3D solids to import".into());
     }
-    if (drawing.mm_per_unit - 1.0).abs() > 1e-12 && built.curves > 0 {
+    if (drawing.mm_per_unit - 1.0).abs() > 1e-12 && (built.curves > 0 || solid_count > 0) {
         items.push(item(
             "info",
             "Scaled to millimetres",
             "units",
-            format!("The drawing's unit is {} mm; the sketch was scaled to millimetres.", fmt(drawing.mm_per_unit)),
+            format!("The drawing's unit is {} mm; its geometry was scaled to millimetres.", fmt(drawing.mm_per_unit)),
             "drawing.units",
         ));
     }
