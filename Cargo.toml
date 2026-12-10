@@ -14,10 +14,12 @@ publish = false
 # cadmpeg's ACIS record decoder alone (Apache-2.0), not its registry's codecs.
 cadmpeg-asm = "=0.6.12"
 cadmpeg-core = "=0.6.12"
-# DraftCraft's DWG codec (MIT OR Apache-2.0), pinned by commit.
-draftcraft-dwg = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "ba0294736f5845ddb4cadf292126c737e74fb21f" }
-# DraftCraft's DXF group reader (MIT OR Apache-2.0), for binary DXF; the same commit.
-draftcraft-dxf = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "ba0294736f5845ddb4cadf292126c737e74fb21f" }
+# DraftCraft's DWG codec, DXF group reader (binary DXF) and file formats (R11 and R12 DWG), MIT OR
+# Apache-2.0, pinned by commit: the head of DraftCraft's `DWG` branch, which adds the R11/R12
+# reader, until it merges into DraftCraft's main.
+draftcraft-dwg = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7" }
+draftcraft-dxf = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7" }
+draftcraft-io = { git = "https://github.com/DraftCraft-DEV/DraftCraft", rev = "a33bf6fc0b32d6b462d83e899a9eeec0ddb08bb7" }
 serde_json = "1"
 # solidcore, the B-rep kernel SolidCraft is built on (Apache-2.0), from its read-only mirror.
 solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "2b05a62459976b43742b3a776178c134b03129d8" }
@@ -32,3 +34,13 @@ crate-type = ["cdylib", "rlib"]
 opt-level = "s"
 lto = true
 strip = true
+
+# draftcraft-io's PDF backends, pinned as DraftCraft pins them (Cargo applies only the root's patches).
+[patch.crates-io]
+krilla = { version = "=0.8.2", git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }

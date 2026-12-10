@@ -59,7 +59,8 @@ The import report says what happened (`drawing.*` codes):
 
 ### Formats
 
-- **DWG**, R13 to AutoCAD 2018 and later (`AC1012` to `AC1032`), read by DraftCraft's DWG codec.
+- **DWG**, R11 to AutoCAD 2018 and later (`AC1009` to `AC1032`), read by DraftCraft's DWG codec; R11
+  and R12, a format of their own, by DraftCraft's R11/R12 reader (they name no unit: millimetres).
   Solids are read from every version: AutoCAD 2013 and later keep them in the file's data store,
   older versions in the entity (SAT text, or from 2004 binary ACIS). A solid that can't be read is
   reported, and the drawing's 2D still comes in.

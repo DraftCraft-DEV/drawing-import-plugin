@@ -206,3 +206,163 @@ fn the_case_file_is_what_the_tests_make() {
     assert_eq!(String::from_utf8_lossy(&test_file("plate-and-box.dxf")), plate_dxf(true), "run `cargo test -- --ignored write_case_files`");
     assert!(test_file("plate-and-box-binary.dxf") == plate_binary_dxf(), "run `cargo test -- --ignored write_case_files`");
 }
+
+// An R12 DWG built here, field by field as the format lays it out: adapted from DraftCraft's own
+// test drawing for its R11/R12 reader (DraftCraft-DEV/DraftCraft, `DWG` branch,
+// crates/io/src/dwg_r12_tests.rs, MIT OR Apache-2.0, by the same authors).
+
+/// One record with its CRC: the bytes given, then the CRC-16 of them.
+fn r12_sealed(mut rec: Vec<u8>) -> Vec<u8> {
+    let crc = draftcraft_dwg::crc::crc16(0xC0C1, &rec);
+    rec.extend(crc.to_le_bytes());
+    rec
+}
+
+/// An entity record: type, flags, length, layer, optional-field word, fields, CRC.
+fn r12_ent(kind: u8, flags: u8, layer: u16, opts: u16, fields: &[u8]) -> Vec<u8> {
+    let len = u16::try_from(8 + fields.len() + 2).unwrap();
+    let mut r = vec![kind, flags];
+    r.extend(len.to_le_bytes());
+    r.extend(layer.to_le_bytes());
+    r.extend(opts.to_le_bytes());
+    r.extend(fields);
+    r12_sealed(r)
+}
+
+/// A table record of `size` bytes: flags, the name in 32 bytes, a word, the fields, CRC.
+fn r12_table(size: usize, name: &str, fields: &[u8]) -> Vec<u8> {
+    let mut r = vec![0u8];
+    let mut n = name.as_bytes().to_vec();
+    n.resize(32, 0);
+    r.extend(n);
+    r.extend([0xFF, 0xFF]);
+    r.extend(fields);
+    r.resize(size - 2, 0);
+    r12_sealed(r)
+}
+
+fn r12_f(v: f64) -> [u8; 8] {
+    v.to_le_bytes()
+}
+
+fn r12_cat(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
+}
+
+fn r12_text(s: &[u8]) -> Vec<u8> {
+    let mut v = u16::try_from(s.len()).unwrap().to_le_bytes().to_vec();
+    v.extend(s);
+    v
+}
+
+/// A drawing: two layers, a block BOLT (a circle in colour BYBLOCK, base 1,2) and, in model
+/// space, a line with a handle, an arc, a text, an insert of BOLT turned 90°, a closed polyline
+/// with a bulge, a 3DFACE (not read) and a record whose CRC is wrong.
+fn r12_drawing() -> Vec<u8> {
+    let ltype = r12_table(191, "CONTINUOUS", &r12_cat(&[&[0u8; 48], &[b'A', 0], &r12_f(0.0)]));
+    let layer0 = r12_table(41, "0", &r12_cat(&[&7i16.to_le_bytes(), &0i16.to_le_bytes()]));
+    let parts = r12_table(41, "PARTS", &r12_cat(&[&1i16.to_le_bytes(), &0i16.to_le_bytes()]));
+    let style = r12_table(198, "STANDARD", &r12_cat(&[&r12_f(0.0), &r12_f(1.0), &r12_f(0.0), &[0], &r12_f(0.2), b"txt"]));
+
+    // The block section: BOLT.
+    let blocks = r12_cat(&[
+        &r12_ent(12, 0x20, 0, 0, &r12_cat(&[&[1, 0x40], &r12_f(1.0), &r12_f(2.0)])),
+        &r12_ent(3, 0x01, 0, 0, &r12_cat(&[&[0], &r12_f(0.0), &r12_f(0.0), &r12_f(0.5)])),
+        &r12_ent(13, 0, 0, 0, &[]),
+    ]);
+    let block = r12_table(45, "BOLT", &0x4000_0000u32.to_le_bytes());
+
+    let entities = r12_cat(&[
+        &r12_ent(1, 0x24, 1, 0, &r12_cat(&[&[1, 0x2A], &r12_f(0.0), &r12_f(0.0), &r12_f(10.0), &r12_f(0.0)])),
+        &r12_ent(8, 0, 0, 0, &r12_cat(&[&r12_f(5.0), &r12_f(5.0), &r12_f(2.0), &r12_f(0.0), &r12_f(std::f64::consts::FRAC_PI_2)])),
+        // Width factor, centred on an alignment point.
+        &r12_ent(
+            7,
+            0,
+            0,
+            0x62,
+            &r12_cat(&[&r12_f(1.0), &r12_f(1.0), &r12_f(0.25), &r12_text(b"\xD810"), &r12_f(0.8), &[1], &r12_f(3.0), &r12_f(1.0)]),
+        ),
+        &r12_ent(14, 0, 0, 0x04, &r12_cat(&[&0u16.to_le_bytes(), &r12_f(20.0), &r12_f(0.0), &r12_f(std::f64::consts::FRAC_PI_2)])),
+        &r12_ent(19, 0x80, 0, 0x01, &[1]),
+        &r12_ent(20, 0, 0, 0x04, &r12_cat(&[&r12_f(0.0), &r12_f(0.0), &r12_f(1.0)])),
+        &r12_ent(20, 0, 0, 0, &r12_cat(&[&r12_f(4.0), &r12_f(0.0)])),
+        &r12_ent(20, 0, 0, 0, &r12_cat(&[&r12_f(4.0), &r12_f(3.0)])),
+        &r12_ent(17, 0, 0, 0, &0u32.to_le_bytes()),
+        &r12_ent(22, 0, 0, 0, &[0; 64]),
+        &{
+            let mut bad = r12_ent(1, 0x04, 0, 0, &r12_cat(&[&r12_f(0.0), &r12_f(0.0), &r12_f(1.0), &r12_f(1.0)]));
+            if let Some(b) = bad.last_mut() {
+                *b ^= 0xFF;
+            }
+            bad
+        },
+    ]);
+
+    let mut file = b"AC1009".to_vec();
+    file.resize(0x600, 0);
+    let at = |file: &Vec<u8>| u32::try_from(file.len()).unwrap();
+    let put = |file: &mut Vec<u8>, off: usize, v: &[u8]| file[off..off + v.len()].copy_from_slice(v);
+    let table = |file: &mut Vec<u8>, desc: usize, size: u16, recs: &[&Vec<u8>]| {
+        let from = at(file);
+        for r in recs {
+            file.extend(r.iter());
+        }
+        let mut d = size.to_le_bytes().to_vec();
+        d.extend(u16::try_from(recs.len()).unwrap().to_le_bytes());
+        d.extend([0, 0]);
+        d.extend(from.to_le_bytes());
+        put(file, desc, &d);
+    };
+    table(&mut file, 0x4A, 191, &[&ltype]);
+    table(&mut file, 0x36, 41, &[&layer0, &parts]);
+    table(&mut file, 0x40, 198, &[&style]);
+    table(&mut file, 0x2C, 45, &[&block]);
+    let start = at(&file);
+    file.extend(&entities);
+    let end = at(&file);
+    let blocks_at = at(&file);
+    file.extend(&blocks);
+    let size = u32::try_from(blocks.len()).unwrap() | 0x4000_0000;
+    let mut put = |off: usize, v: u32| file[off..off + 4].copy_from_slice(&v.to_le_bytes());
+    put(0x14, start);
+    put(0x18, end);
+    put(0x1C, blocks_at);
+    put(0x20, size);
+    file
+}
+
+/// An AutoCAD R12 DWG comes in through DraftCraft's R11/R12 reader: its line, arc, block
+/// reference (turned 90°) and bulged polyline, in millimetres; its text and the 3DFACE DraftCraft
+/// doesn't read yet are reported.
+#[test]
+fn an_r12_dwg_comes_in() {
+    let done = convert(&r12_drawing(), "old.dwg").expect("R12");
+    let report: Value = serde_json::from_str(&done.report).expect("report");
+    // Line, arc, the block's circle, and the polyline's arc and two lines.
+    assert_eq!(report["summary"], "6 curve(s) and 0 solid(s) from a DWG (AC1009) drawing", "{report}");
+    assert_eq!(report["details"]["mm_per_unit"], 1.0);
+    let items = report["items"].as_array().expect("items");
+    assert!(items.iter().any(|i| i["code"] == "drawing.left_out"), "{report}");
+    let d = design_of(&done);
+    let sketch = &d["features"][0]["sketch"];
+    let pos = |id: &Value| -> [f64; 2] {
+        let i = id.as_u64().expect("point") as usize;
+        let p = &sketch["points"][i]["pos"];
+        [p[0].as_f64().expect("x"), p[1].as_f64().expect("y")]
+    };
+    let curves = sketch["curves"].as_array().expect("curves");
+    // BOLT's circle (0, 0) r 0.5, base (1, 2), placed at (20, 0) turned 90°: at (22, -1).
+    let circle = curves.iter().find(|c| c["type"] == "circle").expect("circle");
+    let c = pos(&circle["c"]);
+    assert!((c[0] - 22.0).abs() < 1e-9 && (c[1] + 1.0).abs() < 1e-9 && circle["r"] == 0.5, "{circle} at {c:?}");
+    assert_eq!(curves.iter().filter(|c| c["type"] == "arc").count(), 2, "{sketch}");
+    // Damaged or cut short, it is refused or read, never a panic.
+    let good = r12_drawing();
+    for at in (0..good.len()).step_by(5) {
+        let _ = convert(&good[..at], "old.dwg");
+        let mut bad = good.clone();
+        bad[at] ^= 0x3c;
+        let _ = convert(&bad, "old.dwg");
+    }
+}

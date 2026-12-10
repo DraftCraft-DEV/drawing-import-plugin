@@ -33,6 +33,23 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
     Ok(w.out)
 }
 
+/// Read an AutoCAD R11 or R12 DWG (`AC1009`), a format of its own before R13, as 2D geometry.
+/// DraftCraft's reader (`draftcraft-io`, `dwg_r12`) turns it into the drawing an R12 DXF of it
+/// holds; that drawing, saved as DXF by DraftCraft, is read as any DXF is. These versions name no
+/// unit, so the drawing is taken as millimetres. `notes` are DraftCraft's notes on what it left out.
+pub fn read_r12(bytes: &[u8]) -> Result<(Drawing, Vec<String>), String> {
+    let d = draftcraft_io::read(bytes, "drawing.dwg").map_err(|e| format!("the drawing can't be read ({e})"))?;
+    let dxf = draftcraft_io::write(&d, "drawing.dxf").map_err(|e| format!("the drawing can't be read ({e})"))?;
+    let mut out = crate::dxf::read(&String::from_utf8_lossy(&dxf));
+    out.mm_per_unit = 1.0;
+    Ok((out, d.read_notes.clone()))
+}
+
+/// Whether a file is an AutoCAD R11 or R12 DWG.
+pub fn is_r12(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"AC1009")
+}
+
 fn v3(v: Vec3) -> [f64; 3] {
     // A zero extrusion (not stored) is +Z.
     if (v.x, v.y, v.z) == (0.0, 0.0, 0.0) { [0.0, 0.0, 1.0] } else { [v.x, v.y, v.z] }

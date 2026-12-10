@@ -10,8 +10,9 @@ shared/acis/
   crates/solid/src/acis) by DraftCraft Engineering Ventures {D.E.V.} and contributors, as kept in
   SteelCraft (crates/cadmpeg/src/acis). Licensed under the MIT License or the Apache License 2.0.
 
-draftcraft-dwg and draftcraft-dxf (https://github.com/DraftCraft-DEV/DraftCraft, crates/dwg and dxf)
-  DraftCraft's DWG codec and DXF group reader by DraftCraft Engineering Ventures {D.E.V.} and
+draftcraft-dwg, draftcraft-dxf and draftcraft-io (https://github.com/DraftCraft-DEV/DraftCraft, crates/dwg,
+dxf and io)
+  DraftCraft's DWG codec, DXF group reader and file formats (its R11/R12 DWG reader) by DraftCraft Engineering Ventures {D.E.V.} and
   contributors, linked into the plugin package as crates pinned by commit, with the crates they
   depend on (THIRD-PARTY-LICENSES.txt in the release lists them); no code from them is copied into
   this repository. Licensed under the MIT License or the Apache License 2.0.
