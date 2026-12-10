@@ -44,6 +44,7 @@ File › Open of a drawing opens a **new design** named after the file, with:
   exact solids: planes, cylinders, cones, spheres, tori and spline surfaces. They are kept as STEP
   text, the way SolidCraft keeps every imported B-rep, so the design reopens without the drawing,
   and later features (holes, fillets, cuts, joins) build on them like on any imported part.
+  A solid is in the drawing's units, as its 2D is, and is scaled to millimetres the same way.
 
 A drawing with only 2D geometry gets only the sketch; one with only solids, only the Import feature.
 
@@ -51,7 +52,7 @@ The import report says what happened (`drawing.*` codes):
 
 | Code | When |
 |---|---|
-| `drawing.units` | the sketch was scaled to millimetres from the drawing's unit |
+| `drawing.units` | the sketch and solids were scaled to millimetres from the drawing's unit |
 | `drawing.left_out` | entities that are not drawing geometry were left out, by type: text, dimensions, hatches, regions, meshes, images |
 | `drawing.solids_missing` | solids with no shape the importer reads |
 | `drawing.solids` | the solids could not be read; the 2D still comes in |

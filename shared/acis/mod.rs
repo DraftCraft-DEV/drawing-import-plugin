@@ -84,6 +84,37 @@ pub(crate) fn to_step_many(streams: &[&[u8]], name: &str) -> Result<Read> {
     Ok(Read { step, solids: named.len(), mm_per_unit: mm })
 }
 
+/// The solids of a drawing's entities (one ACIS stream each) as one STEP file. An entity's ACIS
+/// is in the drawing's units, whatever its header says, as DraftCraft reads a drawing's solids
+/// (`crates/solid/src/acis`, `read`): each body is scaled by `mm_per_unit`, the drawing's
+/// millimetres per unit. A stream that can't be read fails the whole read.
+pub(crate) fn to_step_in_drawing_units(streams: &[&[u8]], name: &str, mm_per_unit: f64) -> Result<Read> {
+    if !(mm_per_unit.is_finite() && mm_per_unit > 0.0) {
+        return Err(SolidError("the drawing's unit has no size".into()));
+    }
+    let mm = mm_per_unit;
+    let scale = [[mm, 0.0, 0.0, 0.0], [0.0, mm, 0.0, 0.0], [0.0, 0.0, mm, 0.0], [0.0, 0.0, 0.0, 1.0]];
+    let mut named: Vec<(String, Body)> = Vec::new();
+    for data in streams {
+        let (bodies, _header_mm) = read::read_with_units(data)?;
+        for b in bodies {
+            if (mm - 1.0).abs() > 1e-12 {
+                b.0.transform(&scale)?;
+            }
+            named.push((String::new(), b));
+        }
+    }
+    let many = named.len() > 1;
+    for (i, (label, _)) in named.iter_mut().enumerate() {
+        *label = if many { format!("{name} {}", i + 1) } else { name.to_string() };
+    }
+    let refs: Vec<(&str, &solidcore_ops::Body)> = named.iter().map(|(n, b)| (n.as_str(), &b.0)).collect();
+    let header = solidcore_step::write::product::Header::default();
+    let step = solidcore_step::write::product::solidcore_bodies(&refs, &header)
+        .map_err(|e| SolidError(format!("the solids can't be written as STEP ({e})")))?;
+    Ok(Read { step, solids: named.len(), mm_per_unit: mm })
+}
+
 /// The solids of STEP text read as the app reads a STEP file, the kernel making the pcurves the
 /// file leaves out: each solid as a body, and each solid that could not be read with its reason.
 pub(crate) fn step_solids(step: &str) -> Result<(Vec<solidcore_ops::Body>, Vec<String>)> {
