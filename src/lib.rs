@@ -1,4 +1,4 @@
-// Copyright (c) 2026 DraftCraft Engineering Ventures {D.E.V.} and contributors.
+// Copyright (c) 2026 Design Engineering Ventures {D.E.V.} and contributors.
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! The drawing importer: opens an AutoCAD drawing (`.dwg`, `.dxf`) as a new design.

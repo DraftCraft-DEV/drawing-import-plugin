@@ -1,4 +1,4 @@
-// Copyright (c) 2026 DraftCraft Engineering Ventures {D.E.V.} and contributors.
+// Copyright (c) 2026 Design Engineering Ventures {D.E.V.} and contributors.
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Writes `drawing-importer/tests/plate-and-box-r<year>.dwg`: the test drawing `plate-and-box.dxf`
