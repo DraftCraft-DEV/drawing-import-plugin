@@ -6,7 +6,7 @@ the drawing's 3D solids as exact solids. DWG and DXF are the drawing formats Aut
 usually arrive as one.
 
 This is a plugin for [SolidCraft](https://github.com/tangency-labs/solidcraft) by Tangency Labs, the open-source
-parametric CAD app. It is made by [DraftCraft Engineering Ventures {D.E.V.}](https://github.com/DraftCraft-DEV) and is not
+parametric CAD app. It is made by [Design Engineering Ventures {D.E.V.}](https://github.com/DraftCraft-DEV) and is not
 part of SolidCraft or made by Tangency Labs. Its partner, the
 [Drawing Exporter](https://github.com/DraftCraft-DEV/drawing-export-plugin), does the other direction.
 
@@ -105,7 +105,7 @@ Set `version` in `drawing-importer/plugin.json` and `Cargo.toml`, add its sectio
 
 ## Credits
 
-Made by DraftCraft Engineering Ventures ({D.E.V.}) for SteelCraft (by D.E.V.) and the SolidCraft community.
+Made by Design Engineering Ventures ({D.E.V.}) for SteelCraft (by D.E.V.) and the SolidCraft community.
 
 SolidCraft is Tangency Labs' project and name; AutoCAD, DWG and DXF are Autodesk's products and names, and
 ACIS is Spatial Corp.'s format and name. This plugin uses them only to say what it is for, and is not made
@@ -113,14 +113,14 @@ by or affiliated with any of them.
 
 ## Licence
 
-Copyright (c) 2026 DraftCraft Engineering Ventures {D.E.V.} and contributors.
+Copyright (c) 2026 Design Engineering Ventures {D.E.V.} and contributors.
 
 Licensed under either of
 
 - the Apache License, Version 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>), or
 - the MIT License ([`LICENSE-MIT`](LICENSE-MIT) or <https://opensource.org/licenses/MIT>),
 
-at your option, the same terms as SolidCraft and every DraftCraft Engineering Ventures project.
+at your option, the same terms as SolidCraft and every Design Engineering Ventures project.
 
 The plugin's package links cadmpeg-asm and solidcore, both under the Apache License 2.0; the package as
 a whole may be used under the Apache License 2.0.
